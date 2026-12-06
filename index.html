@@ -6,6 +6,7 @@
 <title>Jarvis: A Voice-First AI Agent for Your Desktop</title>
 <meta name="description" content="Jarvis is a voice-first AI desktop assistant for Windows, macOS, and Linux. Wake word, push-to-talk, realtime conversations, and computer control, with your choice of AI models.">
 <meta name="theme-color" content="#03060b">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3 42.5 13.5v21L24 45 5.5 34.5v-21Z' fill='none' stroke='%2300e5ff' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='24' r='8' fill='%2300e5ff'/%3E%3Cpath d='M24 12a12 12 0 0 1 10.4 6' fill='none' stroke='%2300e5ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M24 36a12 12 0 0 1-10.4-6' fill='none' stroke='%2300e5ff' stroke-width='2.5' stroke-linecap='round' opacity='.5'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Meet Jarvis: A voice-first agent for your desktop">
 <meta property="og:description" content="A voice-first AI desktop assistant for Windows, macOS, and Linux.">
@@ -941,7 +942,7 @@ footer p + p { margin-top: 0.4rem; }
     const y = window.scrollY;
     layers.forEach((el) => {
       const speed = parseFloat(el.dataset.speed || "0");
-      el.style.transform = `translate3d(0, ${(y * speed).toFixed(2)}px, 0)`;
+      el.style.transform = `translate3d(0, ${(y * speed).toFixed(2)}px, 0)`; 
     });
     ticking = false;
   };
