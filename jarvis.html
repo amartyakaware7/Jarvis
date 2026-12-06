@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jarvis: A Voice-First AI Agent for Your Desktop</title>
+<meta name="description" content="Jarvis is a voice-first AI desktop assistant for Windows, macOS, and Linux. Wake word, push-to-talk, realtime conversations, and computer control, with your choice of AI models.">
+<meta name="theme-color" content="#03060b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Meet Jarvis: A voice-first agent for your desktop">
+<meta property="og:description" content="A voice-first AI desktop assistant for Windows, macOS, and Linux.">
+<meta property="og:image" content="">
+<meta property="og:url" content="https://github.com/amartyakaware7/jarvis-releases">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+@property --a {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@property --glow {
+  syntax: "<percentage>";
+  initial-value: 0%;
+  inherits: false;
+}
+
+:root {
+  --bg: #03060b;
+  --bg-2: #060c16;
+  --panel: rgba(10, 20, 34, 0.55);
+  --line: rgba(0, 229, 255, 0.14);
+  --cyan: #00e5ff;
+  --blue: #2f6bff;
+  --text: #d7f3ff;
+  --muted: #7d93a8;
+  --radius: 18px;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+  --display: "Orbitron", "Eurostile", "Segoe UI", sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --max: 1200px;
+  --pad: clamp(1rem, 4vw, 2.5rem);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: clamp(1rem, 0.95rem + 0.2vw, 1.0625rem);
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+img, svg { display: block; max-width: 100%; }
+a { color: var(--cyan); text-decoration: none; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; letter-spacing: 0.02em; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Background layers ---------- */
+.bg-grid, .bg-scan, .bg-noise, .bg-glow {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+}
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(0, 229, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 50% 20%, #000 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 20%, #000 30%, transparent 80%);
+}
+.bg-scan {
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
+  opacity: 0.5;
+}
+.bg-noise {
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.bg-glow {
+  background:
+    radial-gradient(900px 600px at 15% -10%, rgba(47,107,255,0.22), transparent 60%),
+    radial-gradient(800px 700px at 100% 30%, rgba(0,229,255,0.12), transparent 60%);
+}
+main, header, footer { position: relative; z-index: 1; }
+
+/* ---------- Cursor glow ---------- */
+.cursor-glow {
+  position: fixed; left: 0; top: 0; width: 420px; height: 420px;
+  margin: -210px 0 0 -210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,229,255,0.18), rgba(47,107,255,0.06) 40%, transparent 70%);
+  pointer-events: none; z-index: 0;
+  mix-blend-mode: screen;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity .4s var(--ease);
+}
+.cursor-glow.on { opacity: 1; }
+
+/* ---------- Shared utilities ---------- */
+.wrap { width: min(100% - 2*var(--pad), var(--max)); margin-inline: auto; }
+.eyebrow {
+  font-family: var(--display); font-size: 0.75rem; letter-spacing: 0.3em;
+  text-transform: uppercase; color: var(--cyan); opacity: 0.85;
+}
+.section { padding: clamp(4rem, 9vw, 7.5rem) 0; position: relative; }
+.section-head { text-align: center; max-width: 720px; margin: 0 auto clamp(2.5rem, 5vw, 4rem); }
+.section-head h2 { font-size: clamp(1.75rem, 1.2rem + 2.6vw, 3.25rem); margin: 0.6rem 0 1rem; }
+.section-head p { color: var(--muted); }
+.hl {
+  background: linear-gradient(90deg, var(--cyan), var(--blue));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+.glass {
+  position: relative;
+  background: var(--panel);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border-radius: var(--radius);
+  isolation: isolate;
+}
+.glass::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--a), transparent 0deg, var(--cyan) 60deg, transparent 140deg, var(--blue) 220deg, transparent 300deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.45;
+  z-index: -1;
+  animation: spin-border 9s linear infinite;
+  pointer-events: none;
+}
+@keyframes spin-border { to { --a: 360deg; } }
+
+/* ---------- Buttons ---------- */
+.btn {
+  --mx: 0px; --my: 0px;
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  font-family: var(--display); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 1.05rem 1.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0,229,255,0.5);
+  color: var(--text);
+  background: linear-gradient(135deg, rgba(0,229,255,0.12), rgba(47,107,255,0.18));
+  cursor: pointer;
+  transform: translate3d(var(--mx), var(--my), 0);
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease), background .35s var(--ease);
+  box-shadow: 0 0 24px rgba(0,229,255,0.15), inset 0 0 18px rgba(0,229,255,0.08);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:hover { box-shadow: 0 0 40px rgba(0,229,255,0.35), inset 0 0 22px rgba(0,229,255,0.16); color: #fff; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--cyan), var(--blue));
+  color: #02101a; border-color: transparent;
+  box-shadow: 0 10px 40px rgba(0,229,255,0.3);
+}
+.btn-primary:hover { color: #02101a; box-shadow: 0 14px 60px rgba(0,229,255,0.5); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn-lg { font-size: 0.95rem; padding: 1.3rem 2.4rem; }
+
+/* ---------- Nav ---------- */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  padding-top: env(safe-area-inset-top, 0px);
+  transition: background .4s var(--ease), border-color .4s var(--ease);
+  border-bottom: 1px solid transparent;
+}
+.nav.scrolled {
+  background: rgba(3,6,11,0.7);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: var(--line);
+}
+.nav-inner { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+.brand { display: inline-flex; align-items: center; gap: 0.65rem; color: var(--text); text-decoration: none; }
+.brand-name { font-family: var(--display); font-weight: 900; letter-spacing: 0.2em; font-size: 1.05rem; }
+.nav-links { display: flex; gap: 2rem; list-style: none; }
+.nav-links a {
+  color: var(--muted); font-size: 0.9rem; text-decoration: none; position: relative;
+  transition: color .3s;
+}
+.nav-links a::after {
+  content: ""; position: absolute; left: 0; bottom: -6px; height: 1px; width: 100%;
+  background: var(--cyan); transform: scaleX(0); transform-origin: left;
+  transition: transform .4s var(--ease);
+}
+.nav-links a:hover { color: var(--text); }
+.nav-links a:hover::after { transform: scaleX(1); }
+.nav-cta { padding: 0.7rem 1.2rem; font-size: 0.75rem; }
+@media (max-width: 720px) {
+  .nav-links a:not(.nav-cta) { display: none; }
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  min-height: 100svh;
+  display: grid; place-items: center;
+  padding: 7rem var(--pad) 4rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero-inner {
+  width: min(100%, var(--max));
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4rem);
+}
+.hero-copy { position: relative; z-index: 2; }
+.hero h1 {
+  font-size: clamp(3.2rem, 2rem + 7vw, 7.5rem);
+  font-weight: 900;
+  margin: 0.4rem 0 0.8rem;
+  text-shadow: 0 0 40px rgba(0,229,255,0.25);
+}
+.tagline {
+  font-size: clamp(1.1rem, 1rem + 0.6vw, 1.45rem);
+  color: var(--muted);
+  max-width: 34ch;
+  margin-bottom: 2.25rem;
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+.hero-meta {
+  margin-top: 2.25rem; display: flex; gap: 1.5rem; flex-wrap: wrap;
+  font-family: var(--display); font-size: 0.7rem; letter-spacing: 0.18em; color: var(--muted); text-transform: uppercase;
+}
+.hero-meta span::before { content: "◆ "; color: var(--cyan); }
+
+/* Parallax layers */
+.layer { will-change: transform; }
+
+/* Orb / reactor */
+.orb-wrap {
+  position: relative;
+  width: min(92vw, 560px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  display: grid; place-items: center;
+}
+.orb {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+}
+.orb .ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 1px solid rgba(0,229,255,0.25);
+}
+.orb .ring.r1 { inset: 4%; border-style: dashed; animation: spin 40s linear infinite; }
+.orb .ring.r2 { inset: 14%; border-color: rgba(47,107,255,0.4); border-width: 2px; border-top-color: var(--cyan); border-bottom-color: transparent; animation: spin 16s linear infinite reverse; }
+.orb .ring.r3 { inset: 26%; border-color: rgba(0,229,255,0.35); border-left-color: transparent; border-right-color: transparent; animation: spin 9s linear infinite; }
+.orb .ring.r4 { inset: 36%; border: 1px dotted rgba(0,229,255,0.5); animation: spin 24s linear infinite reverse; }
+.orb .tick {
+  position: absolute; left: 50%; top: 0; width: 2px; height: 14px;
+  background: var(--cyan); transform-origin: 50% 280px; margin-left: -1px;
+  box-shadow: 0 0 10px var(--cyan);
+}
+.orb-core {
+  position: absolute; width: 30%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #eaffff, var(--cyan) 35%, var(--blue) 70%, #04102a 100%);
+  box-shadow: 0 0 60px rgba(0,229,255,0.7), 0 0 140px rgba(47,107,255,0.45), inset 0 0 40px rgba(255,255,255,0.2);
+  animation: pulse 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.orb-halo {
+  position: absolute; inset: -12%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,229,255,0.25), transparent 62%);
+  filter: blur(18px);
+  animation: halo 3.6s ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+@keyframes halo {
+  0%, 100% { transform: scale(0.96); opacity: 0.6; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.waveform {
+  position: absolute; bottom: 8%; left: 50%;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 3px; height: 64px;
+  width: 70%;
+  justify-content: center;
+}
+.waveform i {
+  flex: 1; max-width: 6px; height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(to top, var(--blue), var(--cyan));
+  box-shadow: 0 0 8px rgba(0,229,255,0.5);
+  transform: scaleY(0.15);
+  transform-origin: center;
+  will-change: transform;
+}
+
+.scroll-cue {
+  position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%);
+  width: 26px; height: 42px; border: 1px solid rgba(0,229,255,0.4); border-radius: 14px;
+  display: none;
+}
+.scroll-cue::after {
+  content: ""; position: absolute; left: 50%; top: 8px; width: 3px; height: 8px; margin-left: -1.5px;
+  background: var(--cyan); border-radius: 2px; animation: cue 1.8s var(--ease) infinite;
+}
+@keyframes cue { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+
+@media (max-width: 900px) {
+  .hero-inner { grid-template-columns: 1fr; text-align: center; }
+  .tagline { margin-inline: auto; }
+  .hero-actions { justify-content: center; }
+  .hero-meta { justify-content: center; }
+  .orb-wrap { order: -1; width: min(70vw, 360px); }
+  .scroll-cue { display: block; }
+}
+
+/* ---------- Voice demo ---------- */
+.demo-panel { max-width: 860px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 2.5rem); }
+.terminal-top {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 1.5rem;
+  font-family: var(--display); font-size: 0.7rem; letter-spacing: 0.2em; color: var(--muted);
+}
+.terminal-top .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: blink 1.4s steps(2, start) infinite; }
+.terminal-top .live { margin-left: auto; color: var(--cyan); }
+@keyframes blink { to { visibility: hidden; } }
+.demo-line {
+  font-family: var(--display); font-size: clamp(1.05rem, 0.9rem + 0.8vw, 1.55rem);
+  min-height: 2.4em; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
+}
+.demo-prompt { color: var(--cyan); }
+.demo-text { color: #fff; }
+.caret {
+  display: inline-block; width: 0.55em; height: 1.1em; background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan); animation: blink 1s steps(2, start) infinite;
+}
+.demo-response {
+  margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
+  color: var(--muted); min-height: 4.5em;
+  opacity: 0; transform: translate3d(0, 8px, 0);
+  transition: opacity .5s var(--ease), transform .5s var(--ease);
+}
+.demo-response.show { opacity: 1; transform: none; }
+.demo-response strong { color: var(--cyan); font-weight: 600; }
+.demo-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; justify-content: center; }
+.chip {
+  font-size: 0.8rem; padding: 0.4rem 0.9rem; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); background: rgba(0,229,255,0.03);
+}
+
+/* ---------- Features ---------- */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: clamp(1rem, 2vw, 1.5rem);
+  list-style: none;
+}
+.feature {
+  padding: 1.75rem;
+  display: flex; flex-direction: column; gap: 0.9rem;
+  transition: transform .5s var(--ease), background .5s var(--ease);
+}
+.feature:hover { transform: translate3d(0, -4px, 0); background: rgba(14,28,46,0.7); }
+.feature-icon {
+  width: 46px; height: 46px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, rgba(0,229,255,0.18), rgba(47,107,255,0.22));
+  border: 1px solid rgba(0,229,255,0.3);
+  color: var(--cyan);
+}
+.feature-icon svg { width: 24px; height: 24px; }
+.feature h3 { font-size: 1rem; letter-spacing: 0.06em; }
+.feature p { color: var(--muted); font-size: 0.95rem; }
+.feature ul { color: var(--muted); font-size: 0.9rem; padding-left: 1.1rem; }
+.feature ul li { margin-bottom: 0.2rem; }
+
+/* ---------- Themes ---------- */
+.tabs {
+  display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+.tab {
+  font-family: var(--display); font-size: 0.72rem; letter-spacing: 0.15em; text-transform: uppercase;
+  padding: 0.7rem 1.2rem; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line);
+  transition: color .3s, border-color .3s, background .3s, box-shadow .3s;
+}
+.tab:hover { color: var(--text); border-color: rgba(0,229,255,0.4); }
+.tab[aria-selected="true"] {
+  color: #02101a; background: linear-gradient(135deg, var(--cyan), var(--blue)); border-color: transparent;
+  box-shadow: 0 0 24px rgba(0,229,255,0.35);
+}
+.theme-stage { max-width: 980px; margin: 0 auto; }
+.theme-panel { display: none; padding: clamp(1rem, 3vw, 2rem); animation: fadeUp .6s var(--ease); }
+.theme-panel.active { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 3vw, 2.5rem); align-items: center; }
+@keyframes fadeUp { from { opacity: 0; transform: translate3d(0, 16px, 0); } to { opacity: 1; transform: none; } }
+.theme-panel h3 { font-size: clamp(1.3rem, 1rem + 1vw, 1.9rem); margin-bottom: 0.7rem; }
+.theme-panel p { color: var(--muted); }
+.theme-panel .swatches { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
+.swatches i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15); }
+
+.mock {
+  position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+}
+.mock .bar { position: absolute; top: 0; left: 0; right: 0; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+.mock .bar i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); }
+.mock .side { position: absolute; left: 12px; top: 44px; bottom: 12px; width: 26%; border-radius: 10px; }
+.mock .body { position: absolute; left: 30%; right: 12px; top: 44px; bottom: 12px; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.mock .line { height: 8px; border-radius: 4px; opacity: 0.55; }
+.mock .hud-core {
+  position: absolute; left: 50%; top: 50%; width: 42%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.mock .hud-ring { position: absolute; inset: 0; border-radius: 50%; animation: spin 14s linear infinite; }
+.mock .bars-row { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; align-items: flex-end; height: 14%; }
+.mock .bars-row i { width: 5px; border-radius: 3px; animation: eq 1.2s ease-in-out infinite alternate; transform-origin: bottom; }
+@keyframes eq { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+
+/* Theme 1: Reactor */
+.t-reactor { background: radial-gradient(circle at 50% 50%, #04203a, #02070d 70%); }
+.t-reactor .side, .t-reactor .body { background: rgba(0,229,255,0.04); border: 1px solid rgba(0,229,255,0.15); }
+.t-reactor .line { background: var(--cyan); }
+.t-reactor .hud-ring { border: 2px dashed rgba(0,229,255,0.5); }
+.t-reactor .hud-core { background: radial-gradient(circle, #eaffff, var(--cyan) 30%, var(--blue) 70%, transparent 72%); box-shadow: 0 0 60px rgba(0,229,255,0.6); }
+.t-reactor .bars-row i { background: var(--cyan); }
+
+/* Theme 2: Ember */
+.t-ember { background: radial-gradient(circle at 50% 50%, #3a1606, #0b0503 70%); }
+.t-ember .side, .t-ember .body { background: rgba(255,140,40,0.05); border: 1px solid rgba(255,140,40,0.2); }
+.t-ember .line { background: #ff8c28; }
+.t-ember .hud-ring { border: 2px solid rgba(255,140,40,0.5); border-top-color: transparent; }
+.t-ember .hud-core { background: radial-gradient(circle, #fff3dc, #ff8c28 35%, #c4330b 75%, transparent 76%); box-shadow: 0 0 60px rgba(255,120,40,0.55); }
+.t-ember .bars-row i { background: #ff8c28; }
+
+/* Theme 3: Matrix */
+.t-matrix { background: radial-gradient(circle at 50% 50%, #052a14, #020804 70%); }
+.t-matrix .side, .t-matrix .body { background: rgba(60,255,140,0.04); border: 1px solid rgba(60,255,140,0.18); }
+.t-matrix .line { background: #3cff8c; }
+.t-matrix .hud-ring { border: 1px dotted rgba(60,255,140,0.6); }
+.t-matrix .hud-core { background: radial-gradient(circle, #e9fff3, #3cff8c 30%, #0c7a3c 72%, transparent 73%); box-shadow: 0 0 60px rgba(60,255,140,0.5); }
+.t-matrix .bars-row i { background: #3cff8c; }
+
+/* Theme 4: Glass */
+.t-glass { background: linear-gradient(160deg, #2a3a55, #0c1322 60%, #05070c); }
+.t-glass .side, .t-glass .body { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(8px); }
+.t-glass .line { background: rgba(255,255,255,0.7); }
+.t-glass .hud-ring { border: 1px solid rgba(255,255,255,0.35); }
+.t-glass .hud-core { background: radial-gradient(circle at 40% 35%, #fff, rgba(200,230,255,0.6) 40%, rgba(120,160,255,0.2) 75%, transparent 76%); box-shadow: 0 0 50px rgba(180,220,255,0.35); }
+.t-glass .bars-row i { background: rgba(255,255,255,0.85); }
+
+/* Theme 5: Mono */
+.t-mono { background: radial-gradient(circle at 50% 50%, #1a1a1a, #050505 70%); }
+.t-mono .side, .t-mono .body { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); }
+.t-mono .line { background: #bdbdbd; }
+.t-mono .hud-ring { border: 1px solid rgba(255,255,255,0.3); border-left-color: transparent; }
+.t-mono .hud-core { background: radial-gradient(circle, #ffffff, #9a9a9a 40%, #222 72%, transparent 73%); box-shadow: 0 0 50px rgba(255,255,255,0.15); }
+.t-mono .bars-row i { background: #e6e6e6; }
+
+@media (max-width: 760px) {
+  .theme-panel.active { grid-template-columns: 1fr; }
+}
+.theme-scroller { display: none; }
+
+/* ---------- Download ---------- */
+.download { text-align: center; }
+.download-card {
+  max-width: 780px; margin: 0 auto;
+  padding: clamp(2rem, 5vw, 3.5rem) clamp(1.25rem, 4vw, 3rem);
+  text-align: center;
+}
+.download-card h2 { font-size: clamp(1.6rem, 1.1rem + 2.2vw, 2.6rem); margin: 0.6rem 0 0.9rem; }
+.download-card > p { color: var(--muted); margin-bottom: 2rem; }
+.download-btn-wrap { position: relative; display: inline-block; }
+.download-btn-wrap::before {
+  content: ""; position: absolute; inset: -18px; border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(0,229,255,0.35), transparent);
+  filter: blur(14px); z-index: -1;
+  animation: halo 3.6s ease-in-out infinite;
+}
+.version {
+  margin-top: 1.75rem; font-family: var(--display); font-size: 0.75rem; letter-spacing: 0.18em; color: var(--muted); text-transform: uppercase;
+}
+.version strong { color: var(--cyan); font-weight: 700; }
+.reqs {
+  list-style: none; display: inline-flex; flex-direction: column; gap: 0.5rem; text-align: left;
+  margin-top: 1.5rem; color: var(--muted); font-size: 0.95rem;
+}
+.reqs li { display: flex; align-items: center; gap: 0.6rem; }
+.reqs li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); flex: none; }
+.notice {
+  margin: 2rem auto 0; max-width: 620px; padding: 1.1rem 1.3rem;
+  border-radius: 14px; text-align: left; font-size: 0.92rem; color: #ffd9a3;
+  background: rgba(255,170,60,0.06); border: 1px solid rgba(255,170,60,0.3);
+}
+.notice strong { color: #ffc978; }
+
+/* ---------- Footer ---------- */
+footer {
+  padding: 2.5rem 0 3rem; border-top: 1px solid var(--line);
+  text-align: center; color: var(--muted); font-size: 0.9rem;
+  background: linear-gradient(to bottom, transparent, rgba(0,0,0,0.4));
+}
+footer p + p { margin-top: 0.4rem; }
+
+/* ---------- Reveal ---------- */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition: opacity .9s var(--ease), transform .9s var(--ease);
+  transition-delay: var(--d, 0ms);
+}
+.reveal.in { opacity: 1; transform: none; }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+  .cursor-glow { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- SVG symbol library -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 48 48">
+      <path d="M24 3 42.5 13.5v21L24 45 5.5 34.5v-21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="24" cy="24" r="8" fill="currentColor"/>
+      <path d="M24 12a12 12 0 0 1 10.4 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M24 36a12 12 0 0 1-10.4-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+    </symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24">
+      <path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="12" cy="4" r="1.6" fill="currentColor"/><circle cx="12" cy="20" r="1.6" fill="currentColor"/>
+      <circle cx="4" cy="12" r="1.6" fill="currentColor"/><circle cx="20" cy="12" r="1.6" fill="currentColor"/>
+      <path d="M12 5.6V9M12 15v3.4M5.6 12H9M15 12h3.4" stroke="currentColor" stroke-width="1.5"/>
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    </symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24">
+      <path d="M5 3l14 7-6 2-2 6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24">
+      <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24">
+      <path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.5-1.5 0-2.5 1.5-.5 2.5-.5h2a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15" cy="8" r="1.2" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <rect x="9" y="11" width="6" height="5" rx="1" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-win" viewBox="0 0 24 24">
+      <path d="M3 5.5 11 4.4v7.1H3Zm9 -1.3L21 3v8.5h-9ZM3 12.6h8v7.1L3 18.5Zm9 0h9V21l-9-1.3Z" fill="currentColor"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="bg-glow" aria-hidden="true"></div>
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="bg-noise" aria-hidden="true"></div>
+<div class="bg-scan" aria-hidden="true"></div>
+<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Jarvis home">
+      <svg width="30" height="30" style="color:var(--cyan)" aria-hidden="true"><use href="#i-logo"/></svg>
+      <span class="brand-name">JARVIS</span>
+    </a>
+    <nav aria-label="Primary">
+      <ul class="nav-links">
+        <li><a href="#demo">Demo</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#themes">Themes</a></li>
+        <li><a href="#download">Download</a></li>
+        <li><a class="btn btn-primary nav-cta magnetic" href="#download">Get Jarvis</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- 1. HERO -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-inner">
+      <div class="hero-copy layer" data-speed="-0.08">
+        <p class="eyebrow reveal">Voice-first desktop AI</p>
+        <h1 id="hero-title" class="reveal" style="--d:120ms">Meet <span class="hl">Jarvis</span></h1>
+        <p class="tagline reveal" style="--d:240ms">A voice-first agent for your desktop.</p>
+        <div class="hero-actions reveal" style="--d:360ms">
+          <a class="btn btn-primary btn-lg magnetic" href="https://github.com/amartyakaware7/jarvis-releases/releases/latest/download/Jarvis-Setup.exe" download>
+            <svg aria-hidden="true"><use href="#i-download"/></svg>
+            Download for Windows
+          </a>
+          <a class="btn btn-lg magnetic" href="#features">See features</a>
+        </div>
+        <div class="hero-meta reveal" style="--d:460ms">
+          <span>Windows</span><span>macOS</span><span>Linux</span>
+        </div>
+      </div>
+
+      <div class="orb-wrap layer" data-speed="0.06" aria-hidden="true">
+        <div class="orb-halo"></div>
+        <div class="orb">
+          <div class="ring r1"></div>
+          <div class="ring r2"></div>
+          <div class="ring r3"></div>
+          <div class="ring r4"></div>
+        </div>
+        <div class="orb-core"></div>
+        <div class="waveform" id="waveform"></div>
+      </div>
+    </div>
+    <a class="scroll-cue" href="#demo" aria-label="Scroll to voice demo"></a>
+  </section>
+
+  <!-- 2. VOICE DEMO -->
+  <section class="section" id="demo" aria-labelledby="demo-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Live preview</p>
+        <h2 id="demo-title">Just <span class="hl">say it</span></h2>
+        <p>Speak naturally. Jarvis listens, understands, and acts.</p>
+      </div>
+
+      <div class="glass demo-panel reveal" role="region" aria-label="Sample voice commands">
+        <div class="terminal-top">
+          <span class="dot" aria-hidden="true"></span>
+          <span>JARVIS CONSOLE</span>
+          <span class="live">LISTENING</span>
+        </div>
+        <div class="demo-line" aria-live="polite">
+          <span class="demo-prompt" aria-hidden="true">›</span>
+          <span class="demo-text" id="typeText"></span><span class="caret" aria-hidden="true"></span>
+        </div>
+        <div class="demo-response" id="typeResponse">
+          <strong>Jarvis:</strong> <span id="responseText"></span>
+        </div>
+      </div>
+
+      <div class="demo-chips" aria-hidden="true">
+        <span class="chip">Weather</span>
+        <span class="chip">App launcher</span>
+        <span class="chip">Web search</span>
+        <span class="chip">Calendar</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. FEATURES -->
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Capabilities</p>
+        <h2 id="features-title">Everything in <span class="hl">one voice</span></h2>
+        <p>Built to listen the way you do, and to act wherever you work.</p>
+      </div>
+
+      <ul class="feature-grid">
+        <li class="glass feature reveal" style="--d:0ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-mic"/></svg></div>
+          <h3>Listening modes</h3>
+          <p>Wake word, push-to-talk, or always-listening, whichever fits your day.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:80ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-wave"/></svg></div>
+          <h3>Realtime voice</h3>
+          <p>Natural back-and-forth conversations, plus a classic pipeline mode when you want more control.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:160ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-brain"/></svg></div>
+          <h3>Choose your model</h3>
+          <p>Bring your own key and pick the AI that suits each task.</p>
+          <ul>
+            <li>OpenAI</li><li>Anthropic Claude</li><li>Google Gemini</li><li>OpenRouter, Groq, and more</li>
+          </ul>
+        </li>
+        <li class="glass feature reveal" style="--d:0ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-wave"/></svg></div>
+          <h3>Speech in and out</h3>
+          <p>Recognition with local Whisper, offline Vosk, or cloud options. Voices from ElevenLabs, Deepgram, or your system.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:80ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-grid"/></svg></div>
+          <h3>Built-in skills</h3>
+          <p>Weather, web search, date and time, and opening apps and websites, all out of the box.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:160ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-cursor"/></svg></div>
+          <h3>Computer control</h3>
+          <p>Optional screen awareness and actions, enabled only with the permissions you grant.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:0ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-link"/></svg></div>
+          <h3>App launcher</h3>
+          <p>Open Discord, Spotify, YouTube, Gmail, Google Calendar, GitHub, VS Code, and more by name.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:80ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-phone"/></svg></div>
+          <h3>Phone, WhatsApp, Telegram</h3>
+          <p>Reach Jarvis from a phone line, WhatsApp, or Telegram, not just your desk.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:160ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-palette"/></svg></div>
+          <h3>Five visual themes</h3>
+          <p>From a Jarvis HUD reactor to quiet monochrome, choose the look that suits your setup.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:0ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-cursor"/></svg></div>
+          <h3>Hotkey and compact bar</h3>
+          <p>Summon Jarvis anywhere with Alt+Space, then keep it in a compact notch-style bar.</p>
+        </li>
+        <li class="glass feature reveal" style="--d:80ms">
+          <div class="feature-icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></div>
+          <h3>Privacy first</h3>
+          <p>API keys are encrypted with your OS keychain. Analytics are optional and off unless you turn them on.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 4. THEMES -->
+  <section class="section" id="themes" aria-labelledby="themes-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Themes</p>
+        <h2 id="themes-title">Five ways to <span class="hl">see Jarvis</span></h2>
+        <p>Each theme reshapes the interface without changing what Jarvis can do.</p>
+      </div>
+
+      <div class="tabs reveal" role="tablist" aria-label="Theme previews">
+        <button class="tab" role="tab" id="tab-0" aria-selected="true" aria-controls="panel-0" data-index="0">Reactor</button>
+        <button class="tab" role="tab" id="tab-1" aria-selected="false" aria-controls="panel-1" data-index="1" tabindex="-1">Ember</button>
+        <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="panel-2" data-index="2" tabindex="-1">Matrix</button>
+        <button class="tab" role="tab" id="tab-3" aria-selected="false" aria-controls="panel-3" data-index="3" tabindex="-1">Glass</button>
+        <button class="tab" role="tab" id="tab-4" aria-selected="false" aria-controls="panel-4" data-index="4" tabindex="-1">Mono</button>
+      </div>
+
+      <div class="theme-stage">
+        <div class="glass theme-panel active" role="tabpanel" id="panel-0" aria-labelledby="tab-0">
+          <div class="mock t-reactor" role="img" aria-label="Reactor theme mockup with a cyan HUD core">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="side"></div>
+            <div class="body"><div class="line" style="width:70%"></div><div class="line" style="width:50%"></div><div class="line" style="width:85%"></div></div>
+            <div class="hud-core"><div class="hud-ring"></div></div>
+            <div class="bars-row"><i style="animation-delay:0s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.4s"></i></div>
+          </div>
+          <div>
+            <h3>Reactor</h3>
+            <p>The signature Jarvis HUD. Glowing cyan rings and a live core that reacts as you speak.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#00e5ff"></i><i style="background:#2f6bff"></i><i style="background:#04203a"></i></div>
+          </div>
+        </div>
+
+        <div class="glass theme-panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden>
+          <div class="mock t-ember" role="img" aria-label="Ember theme mockup with an amber core">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="side"></div>
+            <div class="body"><div class="line" style="width:60%"></div><div class="line" style="width:80%"></div><div class="line" style="width:45%"></div></div>
+            <div class="hud-core"><div class="hud-ring"></div></div>
+            <div class="bars-row"><i style="animation-delay:.2s"></i><i style="animation-delay:0s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.4s"></i></div>
+          </div>
+          <div>
+            <h3>Ember</h3>
+            <p>Warm amber and deep ember tones for late-night sessions that feel calm and focused.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#ff8c28"></i><i style="background:#c4330b"></i><i style="background:#3a1606"></i></div>
+          </div>
+        </div>
+
+        <div class="glass theme-panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
+          <div class="mock t-matrix" role="img" aria-label="Matrix theme mockup with a green core">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="side"></div>
+            <div class="body"><div class="line" style="width:75%"></div><div class="line" style="width:55%"></div><div class="line" style="width:65%"></div></div>
+            <div class="hud-core"><div class="hud-ring"></div></div>
+            <div class="bars-row"><i style="animation-delay:.1s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:0s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.2s"></i></div>
+          </div>
+          <div>
+            <h3>Matrix</h3>
+            <p>Phosphor green on black, built for developers who live in the terminal.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#3cff8c"></i><i style="background:#0c7a3c"></i><i style="background:#052a14"></i></div>
+          </div>
+        </div>
+
+        <div class="glass theme-panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden>
+          <div class="mock t-glass" role="img" aria-label="Glass theme mockup with a frosted white core">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="side"></div>
+            <div class="body"><div class="line" style="width:65%"></div><div class="line" style="width:75%"></div><div class="line" style="width:50%"></div></div>
+            <div class="hud-core"><div class="hud-ring"></div></div>
+            <div class="bars-row"><i style="animation-delay:.3s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:0s"></i><i style="animation-delay:.2s"></i></div>
+          </div>
+          <div>
+            <h3>Glass</h3>
+            <p>Frosted panels and soft light. Airy and modern, with depth you can almost touch.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#ffffff"></i><i style="background:#78a0ff"></i><i style="background:#2a3a55"></i></div>
+          </div>
+        </div>
+
+        <div class="glass theme-panel" role="tabpanel" id="panel-4" aria-labelledby="tab-4" hidden>
+          <div class="mock t-mono" role="img" aria-label="Mono theme mockup with a grayscale core">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="side"></div>
+            <div class="body"><div class="line" style="width:55%"></div><div class="line" style="width:70%"></div><div class="line" style="width:40%"></div></div>
+            <div class="hud-core"><div class="hud-ring"></div></div>
+            <div class="bars-row"><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:0s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.1s"></i></div>
+          </div>
+          <div>
+            <h3>Mono</h3>
+            <p>Pure grayscale. Minimal and distraction-free, so the words do the talking.</p>
+            <div class="swatches" aria-hidden="true"><i style="background:#e6e6e6"></i><i style="background:#9a9a9a"></i><i style="background:#050505"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. DOWNLOAD -->
+  <section class="section download" id="download" aria-labelledby="download-title">
+    <div class="wrap">
+      <div class="glass download-card reveal">
+        <p class="eyebrow">Get started</p>
+        <h2 id="download-title">Download <span class="hl">Jarvis for Windows</span></h2>
+        <p>Install in a minute and start talking. Free to download, bring your own AI key.</p>
+
+        <div class="download-btn-wrap">
+          <a class="btn btn-primary btn-lg magnetic" href="https://github.com/amartyakaware7/jarvis-releases/releases/latest/download/Jarvis-Setup.exe" download>
+            <svg aria-hidden="true"><use href="#i-win"/></svg>
+            Download Jarvis for Windows
+          </a>
+        </div>
+
+        <p class="version">Current version: <strong id="appVersion">Latest release</strong></p>
+
+        <h3 style="font-size:0.85rem;letter-spacing:0.18em;margin-top:2rem;color:var(--muted);text-transform:uppercase;font-family:var(--display);">System requirements</h3>
+        <ul class="reqs">
+          <li>Windows 10 or later (64-bit)</li>
+          <li>Microphone for voice input</li>
+          <li>Internet connection for cloud AI models</li>
+        </ul>
+
+        <div class="notice" role="note">
+          <strong>SmartScreen notice:</strong> The installer is currently unsigned, so Windows SmartScreen may show a warning. Click <strong>More info</strong>, then <strong>Run anyway</strong> to continue.
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>© 2026 Amartya. All rights reserved.</p>
+    <p>Owner: Amartya</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = window.matchMedia("(pointer: fine)").matches;
+
+  /* Release version: update this when you publish a new installer. */
+  const JARVIS_VERSION = "1.0.0";
+  const versionEl = document.getElementById("appVersion");
+  if (versionEl) versionEl.textContent = "v" + JARVIS_VERSION;
+
+  /* ---------- Nav scrolled state ---------- */
+  const nav = document.getElementById("nav");
+  const onScrollNav = () => nav.classList.toggle("scrolled", window.scrollY > 40);
+  window.addEventListener("scroll", onScrollNav, { passive: true });
+  onScrollNav();
+
+  /* ---------- Reveal on scroll ---------- */
+  const revealEls = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduceMotion) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add("in");
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("in"));
+  }
+
+  /* ---------- Parallax layers ---------- */
+  const layers = [...document.querySelectorAll(".layer")];
+  let ticking = false;
+  const applyParallax = () => {
+    const y = window.scrollY;
+    layers.forEach((el) => {
+      const speed = parseFloat(el.dataset.speed || "0");
+      el.style.transform = `translate3d(0, ${(y * speed).toFixed(2)}px, 0)`;
+    });
+    ticking = false;
+  };
+  if (!reduceMotion) {
+    window.addEventListener("scroll", () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(applyParallax); }
+    }, { passive: true });
+  }
+
+  /* ---------- Fake audio waveform + orb reactivity ---------- */
+  const wave = document.getElementById("waveform");
+  const BAR_COUNT = 36;
+  const bars = [];
+  if (wave) {
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const b = document.createElement("i");
+      wave.appendChild(b);
+      bars.push(b);
+    }
+  }
+  const orbCore = document.querySelector(".orb-core");
+  const orbRing = document.querySelector(".orb");
+
+  if (!reduceMotion && wave) {
+    let t = 0;
+    const animateWave = () => {
+      t += 0.035;
+      // Simulated speech envelope: layered sines with a slow "syllable" swell
+      const envelope = 0.55 + 0.45 * Math.abs(Math.sin(t * 0.7)) * (0.6 + 0.4 * Math.sin(t * 0.23));
+      for (let i = 0; i < bars.length; i++) {
+        const phase = i * 0.42;
+        const noise = 0.5 + 0.5 * Math.sin(t * 2.6 + phase) * Math.cos(t * 1.1 - i * 0.3);
+        const h = Math.max(0.08, Math.min(1, envelope * noise));
+        bars[i].style.transform = `scaleY(${h.toFixed(3)})`;
+      }
+      if (orbRing) {
+        const level = 0.5 + 0.5 * Math.sin(t * 1.9);
+        orbRing.style.opacity = (0.75 + level * 0.25).toFixed(3);
+      }
+      requestAnimationFrame(animateWave);
+    };
+    requestAnimationFrame(animateWave);
+  } else if (wave) {
+    bars.forEach((b, i) => { b.style.transform = `scaleY(${0.25 + (i % 5) * 0.12})`; });
+  }
+
+  /* ---------- Typewriter voice demo ---------- */
+  const typeText = document.getElementById("typeText");
+  const responseEl = document.getElementById("typeResponse");
+  const responseText = document.getElementById("responseText");
+  const commands = [
+    { cmd: "What's the weather in Mumbai?", res: "Checking current conditions in Mumbai. Here's what I found." },
+    { cmd: "Open Spotify", res: "Opening Spotify for you." },
+    { cmd: "Search the web for today's top tech news", res: "Searching the web and summarizing the top stories now." },
+    { cmd: "Open my calendar", res: "Opening Google Calendar in your browser." }
+  ];
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function runDemo() {
+    if (!typeText) return;
+    if (reduceMotion) {
+      typeText.textContent = commands[0].cmd;
+      responseText.textContent = commands[0].res;
+      responseEl.classList.add("show");
+      return;
+    }
+    let idx = 0;
+    while (true) {
+      const { cmd, res } = commands[idx];
+      responseEl.classList.remove("show");
+      typeText.textContent = "";
+      for (let i = 1; i <= cmd.length; i++) {
+        typeText.textContent = cmd.slice(0, i);
+        await sleep(38 + Math.random() * 40);
+      }
+      await sleep(500);
+      responseText.textContent = res;
+      responseEl.classList.add("show");
+      await sleep(2600);
+      for (let i = cmd.length; i >= 0; i--) {
+        typeText.textContent = cmd.slice(0, i);
+        await sleep(18);
+      }
+      await sleep(350);
+      idx = (idx + 1) % commands.length;
+    }
+  }
+  runDemo();
+
+  /* ---------- Staggered card entrances handled by .reveal + --d ---------- */
+
+  /* ---------- Theme tabs (keyboard accessible) ---------- */
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+  const selectTab = (index, focus = false) => {
+    tabs.forEach((tab, i) => {
+      const active = i === index;
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+      tab.tabIndex = active ? 0 : -1;
+      panels[i].hidden = !active;
+      panels[i].classList.toggle("active", active);
+    });
+    if (focus) tabs[index].focus();
+  };
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => selectTab(i));
+    tab.addEventListener("keydown", (e) => {
+      let next = null;
+      if (e.key === "ArrowRight") next = (i + 1) % tabs.length;
+      if (e.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+      if (e.key === "Home") next = 0;
+      if (e.key === "End") next = tabs.length - 1;
+      if (next !== null) { e.preventDefault(); selectTab(next, true); }
+    });
+  });
+
+  /* ---------- Magnetic buttons ---------- */
+  if (finePointer && !reduceMotion) {
+    document.querySelectorAll(".magnetic").forEach((btn) => {
+      btn.addEventListener("mousemove", (e) => {
+        const r = btn.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) * 0.25;
+        const dy = (e.clientY - (r.top + r.height / 2)) * 0.25;
+        btn.style.setProperty("--mx", dx.toFixed(1) + "px");
+        btn.style.setProperty("--my", dy.toFixed(1) + "px");
+      });
+      btn.addEventListener("mouseleave", () => {
+        btn.style.setProperty("--mx", "0px");
+        btn.style.setProperty("--my", "0px");
+      });
+    });
+  }
+
+  /* ---------- Custom cursor glow ---------- */
+  const glow = document.getElementById("cursorGlow");
+  if (glow && finePointer && !reduceMotion) {
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    window.addEventListener("pointermove", (e) => {
+      tx = e.clientX; ty = e.clientY;
+      glow.classList.add("on");
+    }, { passive: true });
+    document.addEventListener("pointerleave", () => glow.classList.remove("on"));
+    const loop = () => {
+      cx += (tx - cx) * 0.12;
+      cy += (ty - cy) * 0.12;
+      glow.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
